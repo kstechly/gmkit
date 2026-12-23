@@ -526,7 +526,7 @@ func (s *Server) handleMediaDownload(ctx context.Context, params json.RawMessage
 		return nil, &Error{Code: CodeUnavailable, Message: "media has no decryption key (stripped during sync?)"}
 	}
 	s.liveMu.Lock()
-	bytes, err := s.deps.Client.DownloadMedia(*m.MediaID, m.DecryptionKey)
+	bytes, err := s.deps.Client.DownloadMedia(ctx, *m.MediaID, m.DecryptionKey)
 	s.liveMu.Unlock()
 	if err != nil {
 		return nil, &Error{Code: CodeUnavailable, Message: "download: " + err.Error()}

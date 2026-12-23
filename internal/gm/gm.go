@@ -421,11 +421,11 @@ func (c *Client) SendReaction(messageID, emoji string, action ReactionAction) er
 // The connection does not need to be in long-poll mode — DownloadMedia
 // uses authenticated HTTP — but the AuthData's TachyonAuthToken must be
 // fresh. Call Connect once before this if the session has been idle.
-func (c *Client) DownloadMedia(mediaID string, key []byte) ([]byte, error) {
+func (c *Client) DownloadMedia(ctx context.Context, mediaID string, key []byte) ([]byte, error) {
 	if mediaID == "" {
 		return nil, fmt.Errorf("media id is required")
 	}
-	reader, err := c.libgm.DownloadMedia(mediaID, key)
+	reader, err := c.libgm.DownloadMedia(ctx, mediaID, key)
 	if err != nil {
 		return nil, err
 	}
@@ -586,7 +586,7 @@ func PairGoogle(ctx context.Context, layout paths.Layout, logger zerolog.Logger,
 	// registration with Chrome makes each pairing replace the other's keys.
 	// Google login credentials are shared; this paired device identity is ours.
 	auth.SessionID = uuid.New()
-	emoji, session, err := cli.StartGaiaPairing(pairCtx, pairCtx)
+	emoji, session, err := cli.StartGaiaPairing(pairCtx, pairCtx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("start Google account pairing: %w", err)
 	}

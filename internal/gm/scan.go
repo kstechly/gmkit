@@ -120,9 +120,22 @@ func (c *Client) ReadConversation(ctx context.Context, id string) (*gmproto.Conv
 
 // ReadContacts fetches contacts with cancellation of the caller’s wait.
 func (c *Client) ReadContacts(ctx context.Context) ([]*gmproto.Contact, error) {
-	r, e := c.libgm.ListContacts(ctx)
-	if e != nil {
-		return nil, e
+	var out []*gmproto.Contact
+	token := ""
+	seen := map[string]bool{}
+	for {
+		r, e := c.libgm.ListContacts(ctx, token)
+		if e != nil {
+			return nil, e
+		}
+		out = append(out, r.GetContacts()...)
+		token = r.GetNextPageToken()
+		if token == "" {
+			return out, nil
+		}
+		if seen[token] {
+			return nil, fmt.Errorf("repeated contacts page token; contacts incomplete")
+		}
+		seen[token] = true
 	}
-	return r.GetContacts(), nil
 }

@@ -164,6 +164,7 @@ func ConversationRow(c *gmproto.Conversation, platform string) (store.Conversati
 func (p *Pump) onConversation(ctx context.Context, c *gmproto.Conversation) {
 	row, ok := ConversationRow(c, p.platform)
 	if !ok {
+		p.logger.Error().Msg("Dropped a conversation without an ID: the phone's format may have changed, check for a newer libgm")
 		return
 	}
 	if err := p.store.UpsertConversation(ctx, row); err != nil {
@@ -245,6 +246,7 @@ func MessageRow(w *libgm.WrappedMessage, platform string) (store.Message, bool) 
 func (p *Pump) onMessage(ctx context.Context, w *libgm.WrappedMessage) {
 	row, ok := MessageRow(w, p.platform)
 	if !ok {
+		p.logger.Error().Msg("Dropped a message without an ID: the phone's format may have changed, check for a newer libgm")
 		return
 	}
 	if err := p.store.UpsertMessage(ctx, row); err != nil {
