@@ -35,12 +35,12 @@ func (c *Client) VerifyArchives(ctx context.Context, ids []string) (r ArchiveVer
 	if len(ids) == 0 {
 		return r, fmt.Errorf("at least one conversation ID is required")
 	}
-	in, e := c.ScanFolder(ctx, "inbox", 25, 1000)
+	in, e := c.ScanFolder(ctx, "inbox", 25)
 	r.FolderScans = append(r.FolderScans, in.Folder)
 	if e != nil {
 		return r, e
 	}
-	ar, e := c.ScanFolder(ctx, "archive", 25, 1000)
+	ar, e := c.ScanFolder(ctx, "archive", 25)
 	r.FolderScans = append(r.FolderScans, ar.Folder)
 	if e != nil {
 		return r, e

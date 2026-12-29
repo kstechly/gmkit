@@ -22,9 +22,6 @@ func (s *Server) handleChatsScan(ctx context.Context, params json.RawMessage) (a
 	if o.PageSize == 0 {
 		o.PageSize = 25
 	}
-	if o.MaxPages == 0 {
-		o.MaxPages = 1000
-	}
 	if e := o.Validate(); e != nil {
 		return nil, &Error{Code: CodeInvalidParams, Message: e.Error()}
 	}

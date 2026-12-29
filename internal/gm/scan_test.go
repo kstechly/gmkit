@@ -40,18 +40,14 @@ func TestFolderScanCoverage(t *testing.T) {
 		{"wrong folder", []*gmproto.ListConversationsResponse{{Conversations: []*gmproto.Conversation{{ConversationID: "a", Status: gmproto.ConversationStatus_ARCHIVED}}}}, false, 0},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			r, e := scanFolder(context.Background(), &scanFake{pages: tt.pages}, "inbox", 25, 100)
+			r, e := scanFolder(context.Background(), &scanFake{pages: tt.pages}, "inbox", 25)
 			if r.Complete != tt.complete || len(r.Conversations) != tt.count || (e == nil) != tt.complete {
 				t.Fatalf("result=%+v error=%v", r, e)
 			}
 		})
 	}
-	r, e := scanFolder(context.Background(), &scanFake{err: errors.New("offline")}, "inbox", 25, 100)
+	r, e := scanFolder(context.Background(), &scanFake{err: errors.New("offline")}, "inbox", 25)
 	if e == nil || r.Complete {
 		t.Fatal("failed scan claimed completeness")
-	}
-	r, e = scanFolder(context.Background(), &scanFake{pages: []*gmproto.ListConversationsResponse{{Cursor: cursor}}}, "inbox", 25, 1)
-	if e == nil || r.Complete {
-		t.Fatal("budget exhaustion claimed completeness")
 	}
 }

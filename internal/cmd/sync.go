@@ -73,7 +73,6 @@ func syncCmd() *cobra.Command {
 	c.Flags().BoolVar(&o.Contacts, "contacts", true, "also refresh contacts")
 	c.Flags().StringVar(&o.Folder, "folder", "all", "inbox, archive, or all")
 	c.Flags().IntVar(&o.PageSize, "page-size", 25, "phone page size, 1..100")
-	c.Flags().IntVar(&o.MaxPages, "max-pages", 1000, "maximum pages per folder; exhaustion is an error")
 	c.Flags().IntVar(&o.Messages, "messages-per-thread", 0, "recent records to request per thread; 0 scans folders only")
 	c.Flags().BoolVar(&follow, "follow", false, "stream phone events after the scan")
 	return c
@@ -83,7 +82,7 @@ func syncCmd() *cobra.Command {
 func runInitialImport(ctx context.Context, server *rpc.Server, logger zerolog.Logger) (gmsync.ScanResult, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
-	r, e := server.Scan(ctx, gmsync.ScanOptions{Folder: "all", PageSize: 25, MaxPages: 1000, Contacts: true})
+	r, e := server.Scan(ctx, gmsync.ScanOptions{Folder: "all", PageSize: 25, Contacts: true})
 	if e != nil {
 		logger.Error().Err(e).Msg("Folder scan incomplete")
 	} else {

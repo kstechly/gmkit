@@ -46,7 +46,7 @@ func chatsFindCmd() *cobra.Command {
 			defer st.Close()
 			var liveIDs map[string]bool
 			if chatSource == "live" {
-				r, e := scanPhone(gmsync.ScanOptions{Folder: "all", PageSize: 25, MaxPages: 1000})
+				r, e := scanPhone(gmsync.ScanOptions{Folder: "all", PageSize: 25})
 				readCoverage = &r.Coverage
 				if e != nil {
 					return e
@@ -103,7 +103,7 @@ func chatsFindCmd() *cobra.Command {
 }
 
 func chatsListCmd() *cobra.Command {
-	var limit, pageSize, maxPages int
+	var limit, pageSize int
 	var folder string
 	var unreadOnly, pinned bool
 	c := &cobra.Command{Use: "list", Short: "List a live folder or explicitly query the cache", RunE: func(cmd *cobra.Command, args []string) error {
@@ -116,7 +116,7 @@ func chatsListCmd() *cobra.Command {
 		var convs []store.Conversation
 		switch chatSource {
 		case "live":
-			r, e := scanPhone(gmsync.ScanOptions{Folder: folder, PageSize: pageSize, MaxPages: maxPages})
+			r, e := scanPhone(gmsync.ScanOptions{Folder: folder, PageSize: pageSize})
 			readCoverage = &r.Coverage
 			if e != nil {
 				if flags.jsonOut {
@@ -171,7 +171,6 @@ func chatsListCmd() *cobra.Command {
 	c.Flags().IntVar(&limit, "limit", 50, "maximum output rows (does not limit the folder scan)")
 	c.Flags().StringVar(&folder, "folder", "inbox", "inbox, archive, or all")
 	c.Flags().IntVar(&pageSize, "page-size", 25, "phone page size, 1..100")
-	c.Flags().IntVar(&maxPages, "max-pages", 1000, "request budget; exhausting it is an incomplete scan error")
 	c.Flags().BoolVar(&unreadOnly, "unread-only", false, "only unread threads")
 	c.Flags().BoolVar(&pinned, "pinned", false, "only pinned threads")
 	return c

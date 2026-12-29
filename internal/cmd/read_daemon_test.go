@@ -17,7 +17,7 @@ func TestLiveReadsRequireDaemon(t *testing.T) {
 		for name, read := range map[string]func() error{
 			"thread": func() error { _, err := refreshChat("369", 1); return err },
 			"folders": func() error {
-				_, err := scanPhone(gmsync.ScanOptions{Folder: "all", PageSize: 25, MaxPages: 1000})
+				_, err := scanPhone(gmsync.ScanOptions{Folder: "all", PageSize: 25})
 				return err
 			},
 			"verification": func() error { _, err := verifyArchives([]string{"369"}); return err },

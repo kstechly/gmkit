@@ -164,7 +164,7 @@ CLI query output uses `{coverage,data}`. Existing cached RPC query methods remai
 explicit local-store operations; `status.coverage` supplies their folder-scan
 provenance. MCP read results include `coverage` alongside their existing data.
 
-- `chats.scan {folder: "inbox"|"archive"|"all", page_size?:25, max_pages?:1000,
+- `chats.scan {folder: "inbox"|"archive"|"all", page_size?:25,
   messages_per_thread?:0, contacts?:false}` returns `{coverage,data:[Conversation]}`.
   It is synchronous and shares the daemon’s phone-operation lock. Failure code
   1004 includes the partial result in `error.data`.

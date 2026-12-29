@@ -648,7 +648,7 @@ func (s *Server) handleSendReact(params json.RawMessage) (any, *Error) {
 func (s *Server) runRefresh() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
-	r, e := s.Scan(ctx, gmsync.ScanOptions{Folder: "all", PageSize: 25, MaxPages: 1000})
+	r, e := s.Scan(ctx, gmsync.ScanOptions{Folder: "all", PageSize: 25})
 	state := "refreshed"
 	if e != nil {
 		state = "refresh_failed"

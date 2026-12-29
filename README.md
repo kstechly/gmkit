@@ -300,8 +300,8 @@ array. Text output prints coverage to stderr. `coverage` reports source, folder,
 folder scan times/counts/pages, message-history scope, and output truncation.
 `complete=true` on a folder means its cursor was exhausted without errors during
 that traversal; it is not an atomic snapshot or a promise about future messages.
-`--limit` caps output only. `--page-size` is 1..100 (default 25); `--max-pages`
-defaults to 1000 per folder. Budget exhaustion, repeated/opaque cursors, invalid
+`--limit` caps output only. `--page-size` is 1..100 (default 25). A scan
+reads each folder to its end. Repeated/opaque cursors, invalid
 folder rows, persistence failures, and phone errors produce nonzero exits and
 partial coverage. A short page with a cursor is **not** the end.
 

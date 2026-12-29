@@ -11,7 +11,7 @@ import (
 	"github.com/johnlindquist/gmkit/internal/coverage"
 )
 
-// FolderScan describes a bounded traversal, not an atomic snapshot of the phone.
+// FolderScan describes one traversal, not an atomic snapshot of the phone.
 // Complete means the protocol's cursor was exhausted without an error.
 type FolderScan struct {
 	coverage.Folder
@@ -32,14 +32,14 @@ func FolderCode(folder string) (gmproto.ListConversationsRequest_Folder, error) 
 	return 0, fmt.Errorf("folder must be inbox or archive, got %q", folder)
 }
 
-// ScanFolder traverses one phone folder until its cursor ends or the budget fails.
-func (c *Client) ScanFolder(ctx context.Context, folder string, size, pages int) (FolderScan, error) {
+// ScanFolder traverses one phone folder until its cursor ends or a request fails.
+func (c *Client) ScanFolder(ctx context.Context, folder string, size int) (FolderScan, error) {
 	if err := c.WaitForReady(ctx); err != nil {
 		return FolderScan{Folder: coverage.Folder{Folder: folder, StopReason: err.Error()}}, err
 	}
-	return scanFolder(ctx, c.libgm, folder, size, pages)
+	return scanFolder(ctx, c.libgm, folder, size)
 }
-func scanFolder(ctx context.Context, api folderAPI, folder string, size, maxPages int) (r FolderScan, err error) {
+func scanFolder(ctx context.Context, api folderAPI, folder string, size int) (r FolderScan, err error) {
 	r = FolderScan{Folder: coverage.Folder{Folder: folder, StartedAt: time.Now().UTC(), PageSize: size}, Conversations: []*gmproto.Conversation{}}
 	defer func() {
 		r.ScannedAt = time.Now().UTC()
@@ -52,13 +52,13 @@ func scanFolder(ctx context.Context, api folderAPI, folder string, size, maxPage
 	if err != nil {
 		return r, err
 	}
-	if size < 1 || size > 100 || maxPages < 1 {
-		return r, fmt.Errorf("page-size must be 1..100 and max-pages must be positive")
+	if size < 1 || size > 100 {
+		return r, fmt.Errorf("page-size must be 1..100")
 	}
 	var cursor *gmproto.Cursor
 	seenCursors := map[string]bool{}
 	seenIDs := map[string]bool{}
-	for r.Pages < maxPages {
+	for {
 		resp, e := api.ListConversations(ctx, &gmproto.ListConversationsRequest{Count: int64(size), Folder: code, Cursor: cursor})
 		if e != nil {
 			return r, e
@@ -93,7 +93,6 @@ func scanFolder(ctx context.Context, api folderAPI, folder string, size, maxPage
 		seenCursors[key] = true
 		cursor = next
 	}
-	return r, fmt.Errorf("max-pages reached before end of cursor")
 }
 
 // RecentMessages requests a bounded recent sample; the protocol can include other threads.

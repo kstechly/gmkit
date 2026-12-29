@@ -11,24 +11,23 @@ import (
 	"github.com/johnlindquist/gmkit/internal/store"
 )
 
-// ScanOptions keeps enumeration limits separate from recent-message sampling.
+// ScanOptions keeps the folder scan separate from recent-message sampling.
 type ScanOptions struct {
 	Contacts bool   `json:"contacts"`
 	Folder   string `json:"folder"`
 	PageSize int    `json:"page_size"`
-	MaxPages int    `json:"max_pages"`
 	Messages int    `json:"messages_per_thread"`
 }
 
-// Validate rejects invalid budgets before opening a phone connection.
+// Validate rejects invalid options before opening a phone connection.
 func (o ScanOptions) Validate() error {
 	if o.Folder != "all" {
 		if _, e := gm.FolderCode(o.Folder); e != nil {
 			return e
 		}
 	}
-	if o.PageSize < 1 || o.PageSize > 100 || o.MaxPages < 1 {
-		return fmt.Errorf("page-size must be 1..100 and max-pages must be positive")
+	if o.PageSize < 1 || o.PageSize > 100 {
+		return fmt.Errorf("page-size must be 1..100")
 	}
 	if o.Messages < 0 {
 		return fmt.Errorf("messages-per-thread must not be negative")
@@ -55,7 +54,7 @@ func Scan(ctx context.Context, c *gm.Client, st *store.Store, o ScanOptions) (ou
 	}
 	seen := map[string]bool{}
 	for _, folder := range folders {
-		scan, e := c.ScanFolder(ctx, folder, o.PageSize, o.MaxPages)
+		scan, e := c.ScanFolder(ctx, folder, o.PageSize)
 		ids := []string{}
 		for _, conv := range scan.Conversations {
 			row, _ := ConversationRow(conv, "gm")
