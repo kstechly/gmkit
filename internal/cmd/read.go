@@ -81,14 +81,12 @@ func scanPhone(o gmsync.ScanOptions) (r gmsync.ScanResult, err error) {
 	if e != nil {
 		return r, e
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
-	defer cancel()
 	c, e := rpc.Dial(layout.Socket)
 	if e != nil {
 		return r, e
 	}
 	defer c.Close()
-	err = c.Call(ctx, "chats.scan", o, &r)
+	err = c.Call(context.Background(), "chats.scan", o, &r)
 	var re *rpc.Error
 	if errors.As(err, &re) && re.Data != nil {
 		b, _ := json.Marshal(re.Data)

@@ -175,10 +175,15 @@ func (c *Client) IsConnected() bool {
 	return c.libgm.IsConnected()
 }
 
+// readyTimeout ends the wait for a phone that never answers. The listing after it has no limit of its own.
+const readyTimeout = 10 * time.Minute
+
 // WaitForReady waits for the phone settings delivered by GET_UPDATES during
 // connection setup. libgm v0.6.4 does not emit ClientReady; a live HTTP poll
 // alone also does not establish that the paired phone has responded.
 func (c *Client) WaitForReady(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, readyTimeout)
+	defer cancel()
 	return c.WaitForSettings(ctx)
 }
 

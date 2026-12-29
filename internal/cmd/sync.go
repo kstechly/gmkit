@@ -80,8 +80,6 @@ func syncCmd() *cobra.Command {
 
 // Startup and explicit refresh use the same scanner and propagate failures.
 func runInitialImport(ctx context.Context, server *rpc.Server, logger zerolog.Logger) (gmsync.ScanResult, error) {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
-	defer cancel()
 	r, e := server.Scan(ctx, gmsync.ScanOptions{Folder: "all", PageSize: 25, Contacts: true})
 	if e != nil {
 		logger.Error().Err(e).Msg("Folder scan incomplete")

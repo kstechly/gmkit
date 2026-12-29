@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -64,14 +63,12 @@ func historyLookupCmd() *cobra.Command {
 			if phone == "" {
 				return fmt.Errorf("--phone is required")
 			}
-			ctx, cancel := context.WithTimeout(cmd.Context(), 5*time.Minute)
-			defer cancel()
 			var result struct {
 				ConversationID string                 `json:"conversation_id"`
 				Name           string                 `json:"name"`
 				Backfill       history.BackfillResult `json:"backfill"`
 			}
-			if err := callDaemon(ctx, "history.lookup", map[string]any{"phone": phone, "requests": requests, "count": count}, &result); err != nil {
+			if err := callDaemon(cmd.Context(), "history.lookup", map[string]any{"phone": phone, "requests": requests, "count": count}, &result); err != nil {
 				return err
 			}
 			fmt.Fprintf(os.Stderr, "Found conversation: %s (ID: %s)\n", result.Name, result.ConversationID)
@@ -95,9 +92,7 @@ func printBackfillResult(res history.BackfillResult) error {
 }
 
 func runHistoryBackfill(chat string, requests int, count int64) (history.BackfillResult, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
 	var result history.BackfillResult
-	err := callDaemon(ctx, "history.backfill", map[string]any{"conversation_id": chat, "requests": requests, "count": count}, &result)
+	err := callDaemon(context.Background(), "history.backfill", map[string]any{"conversation_id": chat, "requests": requests, "count": count}, &result)
 	return result, err
 }

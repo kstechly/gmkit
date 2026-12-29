@@ -16,7 +16,7 @@ import (
 	"github.com/johnlindquist/gmkit/internal/store"
 )
 
-// mcpLiveTimeout bounds one daemon-proxied call (send, backfill).
+// mcpLiveTimeout bounds one daemon-proxied send.
 const mcpLiveTimeout = 5 * time.Minute
 
 // mcpCmd runs an MCP (Model Context Protocol) server over stdio. Read tools
@@ -366,9 +366,6 @@ func newMCPServer(st *store.Store, layout paths.Layout) *mcp.Server {
 			return nil, backfillOut{}, err
 		}
 		defer client.Close()
-		ctx, cancel := context.WithTimeout(ctx, mcpLiveTimeout)
-		defer cancel()
-
 		if in.Phone != "" {
 			var res struct {
 				ConversationID string                 `json:"conversation_id"`

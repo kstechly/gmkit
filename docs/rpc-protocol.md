@@ -108,8 +108,8 @@ are enriched with `sender_name` (alias > contact name > number) and
 
 The daemon's send mode is fixed at startup:
 
-- **off** (default; daemon started without `--read-only=false`): `send.text`
-  and `approvals.approve` return code 1001.
+- **off** (default; daemon started without `--read-only=false`): `send.text`,
+  `send.react` and `approvals.approve` return code 1001. `chats.archive` works.
 - **approve** (`--read-only=false serve`): `send.text` inserts a `pending`
   approval row and returns it — *nothing is sent*. A human resolves it via
   `approvals.approve` (gmtui `y`, or `gmcli approvals approve`). Approving

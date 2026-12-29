@@ -271,8 +271,8 @@ gmcli --json chats show <conversation-id>
 
 The archive command verifies the phone's status before reporting success and
 updates the local `archived` field. Already-archived threads succeed without
-another write. It requires the configured daemon; restart an older daemon
-with the new binary and `--read-only=false` before archiving.
+another write. The running daemon does it, whatever its send mode: archiving
+sends nothing to anyone, so no second, writable daemon is needed.
 With no daemon socket, it fails immediately.
 A failed readback or timeout is an error, even if Google acknowledged the write;
 the remote change may still have taken effect. No messages are deleted.

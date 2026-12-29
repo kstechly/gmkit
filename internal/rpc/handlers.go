@@ -646,9 +646,7 @@ func (s *Server) handleSendReact(params json.RawMessage) (any, *Error) {
 // runRefresh uses the same paginated traversal as explicit CLI reads. The
 // "started" reply is only scheduling; the completion event carries coverage.
 func (s *Server) runRefresh() {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
-	defer cancel()
-	r, e := s.Scan(ctx, gmsync.ScanOptions{Folder: "all", PageSize: 25})
+	r, e := s.Scan(context.Background(), gmsync.ScanOptions{Folder: "all", PageSize: 25})
 	state := "refreshed"
 	if e != nil {
 		state = "refresh_failed"
@@ -676,9 +674,6 @@ func (s *Server) handleHistoryBackfill(ctx context.Context, params json.RawMessa
 	}
 	s.liveMu.Lock()
 	defer s.liveMu.Unlock()
-	// Backfills page through many requests; give them more room than one send.
-	ctx, cancel := context.WithTimeout(ctx, 5*s.deps.LiveTimeout)
-	defer cancel()
 	if conv, err := s.deps.Client.ReadConversation(ctx, p.ConversationID); err == nil {
 		s.deps.Pump.Handle(conv)
 	} else if _, localErr := s.deps.Store.GetConversation(ctx, p.ConversationID); localErr != nil {
@@ -710,8 +705,6 @@ func (s *Server) handleHistoryLookup(ctx context.Context, params json.RawMessage
 	}
 	s.liveMu.Lock()
 	defer s.liveMu.Unlock()
-	ctx, cancel := context.WithTimeout(ctx, 5*s.deps.LiveTimeout)
-	defer cancel()
 	conv, err := history.LookupConversation(s.deps.Client, s.deps.Pump, p.Phone)
 	if err != nil {
 		return nil, &Error{Code: CodeUnavailable, Message: err.Error()}

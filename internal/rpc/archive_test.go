@@ -5,14 +5,14 @@ import (
 	"testing"
 )
 
-func TestArchiveRPCRejectsUnavailableAndReadOnly(t *testing.T) {
+func TestArchiveRPCRejectsUnavailable(t *testing.T) {
 	for _, tt := range []struct {
 		name   string
 		mode   SendMode
 		params any
 		code   int
 	}{
-		{"read only", SendOff, map[string]string{"conversation_id": "c"}, CodeSendsDisabled},
+		{"sends off", SendOff, map[string]string{"conversation_id": "c"}, CodeUnavailable},
 		{"missing id", SendApprove, map[string]string{}, CodeInvalidParams},
 		{"offline", SendApprove, map[string]string{"conversation_id": "c"}, CodeUnavailable},
 	} {

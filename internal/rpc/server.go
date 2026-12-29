@@ -28,7 +28,7 @@ import (
 // is generous headroom without letting a broken client OOM the daemon.
 const maxLineBytes = 4 << 20
 
-// defaultLiveTimeout bounds one phone-touching operation (send, backfill).
+// defaultLiveTimeout bounds one phone-touching operation (send, archive).
 const defaultLiveTimeout = 60 * time.Second
 
 // Deps carries everything the server needs. Client and Pump may be nil in

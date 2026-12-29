@@ -12,6 +12,8 @@ type archiveParams struct {
 	ConversationID string `json:"conversation_id"`
 }
 
+// handleChatsArchive archives a thread whatever the send mode: it sends nothing to anyone, so the one
+// standing daemon serves it, and the caller's --read-only=false is what says the change is meant.
 func (s *Server) handleChatsArchive(ctx context.Context, params json.RawMessage) (any, *Error) {
 	p, err := decode[archiveParams](params)
 	if err != nil {
@@ -19,9 +21,6 @@ func (s *Server) handleChatsArchive(ctx context.Context, params json.RawMessage)
 	}
 	if p.ConversationID == "" {
 		return nil, &Error{Code: CodeInvalidParams, Message: "conversation_id is required"}
-	}
-	if s.deps.SendMode == SendOff {
-		return nil, &Error{Code: CodeSendsDisabled, Message: "daemon is read-only; restart with --read-only=false"}
 	}
 	if e := s.phoneRefusal(); e != nil {
 		return nil, e

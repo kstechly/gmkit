@@ -65,8 +65,6 @@ func (s *Server) handleVerifyArchive(ctx context.Context, params json.RawMessage
 	}
 	s.liveMu.Lock()
 	defer s.liveMu.Unlock()
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
-	defer cancel()
 	r, err := s.deps.Client.VerifyArchives(ctx, p.IDs)
 	if err != nil {
 		return nil, &Error{Code: CodeUnavailable, Message: err.Error(), Data: r}
@@ -75,10 +73,9 @@ func (s *Server) handleVerifyArchive(ctx context.Context, params json.RawMessage
 }
 
 // Scan serializes startup, explicit reads, and background refresh on one phone connection.
+// It has no time limit of its own: libgm ends each request the phone leaves unanswered.
 func (s *Server) Scan(ctx context.Context, o gmsync.ScanOptions) (gmsync.ScanResult, error) {
 	s.liveMu.Lock()
 	defer s.liveMu.Unlock()
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
-	defer cancel()
 	return gmsync.Scan(ctx, s.deps.Client, s.deps.Store, o)
 }
