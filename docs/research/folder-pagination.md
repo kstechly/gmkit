@@ -39,8 +39,8 @@ is needed.
 ## Contracts and remaining limits
 
 - Follow the response cursor, including after a short page. Stop with explicit
-  partial coverage on repeated cursors, an opaque undecoded cursor, request-budget
-  exhaustion, unexpected folder status, or an error.
+  partial coverage on repeated cursors, an opaque undecoded cursor,
+  unexpected folder status, or an error.
 - A nil cursor is the protocol’s terminal marker. It does not make multiple
   pages an atomic snapshot. Concurrent phone activity can alter results.
 - Bound output separately from enumeration. A display limit cannot define the
@@ -54,6 +54,6 @@ is needed.
   blindly repeating writes, and independently verify folder membership for a
   batch. Success describes observed state, not immunity from future messages.
 - No unbreakable 500-thread Google limit was found. The tested implementation
-  uses pages of 1–100 and a configurable page budget; exhaustion is an error.
+  uses pages of 1–100 and reads each folder to its end.
 
 Raw message exports and authentication material remain outside the repository.
