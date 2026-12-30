@@ -68,6 +68,7 @@ type Client struct {
 
 	mu          sync.RWMutex
 	subscribers []EventHandler
+	watchers    map[*int]EventHandler // one operation's own, gone when it ends
 	settings    *gmproto.Settings
 
 	// facts is the one place the pairing's health is decided (verdict.go).
@@ -157,6 +158,22 @@ func (c *Client) Subscribe(h EventHandler) {
 	c.mu.Lock()
 	c.subscribers = append(c.subscribers, h)
 	c.mu.Unlock()
+}
+
+// watch adds a handler for as long as one operation runs; stop takes it off.
+func (c *Client) watch(h EventHandler) (stop func()) {
+	key := new(int)
+	c.mu.Lock()
+	if c.watchers == nil {
+		c.watchers = map[*int]EventHandler{}
+	}
+	c.watchers[key] = h
+	c.mu.Unlock()
+	return func() {
+		c.mu.Lock()
+		delete(c.watchers, key)
+		c.mu.Unlock()
+	}
 }
 
 // Connect opens the long-poll connection. Events flow to subscribers
@@ -333,9 +350,7 @@ func (c *Client) simForParticipant(participantID string) *gmproto.SIMCard {
 
 func (c *Client) watchMessageEcho(tmpID string) (func(context.Context) (*libgm.WrappedMessage, error), func()) {
 	echo := make(chan *libgm.WrappedMessage, 1)
-	c.mu.Lock()
-	idx := len(c.subscribers)
-	c.subscribers = append(c.subscribers, func(evt any) {
+	unsubscribe := c.watch(func(evt any) {
 		w, ok := evt.(*libgm.WrappedMessage)
 		if !ok || w.Message.GetTmpID() != tmpID {
 			return
@@ -345,15 +360,6 @@ func (c *Client) watchMessageEcho(tmpID string) (func(context.Context) (*libgm.W
 		default:
 		}
 	})
-	c.mu.Unlock()
-
-	unsubscribe := func() {
-		c.mu.Lock()
-		if idx < len(c.subscribers) {
-			c.subscribers = append(c.subscribers[:idx], c.subscribers[idx+1:]...)
-		}
-		c.mu.Unlock()
-	}
 	wait := func(ctx context.Context) (*libgm.WrappedMessage, error) {
 		select {
 		case w := <-echo:
@@ -487,6 +493,9 @@ func phonePayload(evt any) bool {
 func (c *Client) fanOut(evt any) {
 	c.mu.RLock()
 	subs := append([]EventHandler(nil), c.subscribers...)
+	for _, h := range c.watchers {
+		subs = append(subs, h)
+	}
 	c.mu.RUnlock()
 	for _, h := range subs {
 		h(evt)

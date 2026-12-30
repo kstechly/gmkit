@@ -80,13 +80,14 @@ need `--read-only=false`):
 
 ### Archive and unarchive conversations
 
-`chats.archive` and `chats.unarchive` take `{conversation_id}` and return the updated
-conversation row (`archived: true` or `false`), only after a fresh phone readback confirms it.
+`chats.archive` and `chats.unarchive` take `{conversation_id}` and return
+`{conversation, confirmed}`. `confirmed: true`: the phone has shown the thread moved, and the row says so.
+`confirmed: false`: it took the move and has not shown it when the operation ends; the row changes when its update arrives.
 They run immediately in every send mode and do not use the outgoing-text approval queue. Missing IDs return
--32602; unavailable pairing or failed verification returns 1004. A thread already
-there succeeds without mutation. Success also emits `conversation.updated`
-with the existing `{conversation: ...}` event shape. Timeout errors leave the
-remote outcome unconfirmed; they never imply the move did not happen.
+-32602; unavailable pairing or a move the phone refuses returns 1004. A thread already
+there succeeds without mutation. A confirmed move also emits `conversation.updated`
+with the existing `{conversation: ...}` event shape. An error while the
+move is being sent leaves its outcome unknown.
 
 ### Search semantics
 
@@ -180,4 +181,4 @@ Message coverage contains `scope,complete,stop_reason,requested_per_thread,
 threads_fetched,records_imported`. Recent samples always have `complete:false`.
 History backfill separately reports `source,stop_reason,traversal_complete,
 history_complete`; traversing an older prefix cannot prove the entire cache has
-no gaps. Archive readback waits for status propagation for up to five seconds.
+no gaps. A move waits for the phone's own update of the thread.

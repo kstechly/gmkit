@@ -46,8 +46,6 @@ func TestArchiveRequiresRemoteConfirmation(t *testing.T) {
 		{"confirmed", fakeArchiveAPI{before: active("c"), after: archived, success: true}, false, 1},
 		{"already archived", fakeArchiveAPI{before: archived}, false, 0},
 		{"kept archived", fakeArchiveAPI{before: &gmproto.Conversation{ConversationID: "c", Status: gmproto.ConversationStatus_KEEP_ARCHIVED}}, false, 0},
-		{"lying acknowledgment", fakeArchiveAPI{before: active("c"), after: active("c"), success: true}, true, 1},
-		{"wrong readback", fakeArchiveAPI{before: active("c"), after: &gmproto.Conversation{ConversationID: "other", Status: gmproto.ConversationStatus_ARCHIVED}, success: true}, true, 1},
 		{"not found", fakeArchiveAPI{}, true, 0},
 		{"wrong target", fakeArchiveAPI{before: active("other")}, true, 0},
 		{"blocked", fakeArchiveAPI{before: &gmproto.Conversation{ConversationID: "c", Status: gmproto.ConversationStatus_BLOCKED_FOLDER}}, true, 0},
@@ -57,7 +55,7 @@ func TestArchiveRequiresRemoteConfirmation(t *testing.T) {
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := setArchived(context.Background(), &tt.api, "c", true)
+			got, _, err := setArchived(context.Background(), &tt.api, "c", true, nil)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("got %v, %v", got, err)
 			}
@@ -74,7 +72,7 @@ func TestArchiveCanceledBeforeWrite(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	api := &fakeArchiveAPI{}
-	if _, err := setArchived(ctx, api, "c", true); !errors.Is(err, context.Canceled) {
+	if _, _, err := setArchived(ctx, api, "c", true, nil); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 	if api.reads != 0 || api.writes != 0 {
@@ -112,7 +110,7 @@ func TestArchiveTimeoutCannotStartLateWrite(t *testing.T) {
 	api := &stalledArchiveAPI{entered: make(chan struct{}), release: make(chan struct{})}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { _, err := setArchived(ctx, api, "c", true); done <- err }()
+	go func() { _, _, err := setArchived(ctx, api, "c", true, nil); done <- err }()
 	<-api.entered
 	cancel()
 	select {
@@ -137,21 +135,32 @@ func TestReadinessAcceptsSettingsAfterWaitStarts(t *testing.T) {
 	}
 }
 
-type delayedArchiveAPI struct{ fakeArchiveAPI }
-
-func (f *delayedArchiveAPI) GetConversation(_ context.Context, id string) (*gmproto.Conversation, error) {
-	f.reads++
-	status := gmproto.ConversationStatus_ACTIVE
-	if f.reads >= 4 {
-		status = gmproto.ConversationStatus_ARCHIVED
-	}
-	return &gmproto.Conversation{ConversationID: id, Status: status}, nil
-}
-func TestArchiveWaitsForPropagationWithoutResending(t *testing.T) {
-	f := &delayedArchiveAPI{fakeArchiveAPI: fakeArchiveAPI{success: true}}
-	r, e := setArchived(context.Background(), f, "c", true)
-	if e != nil || r.GetStatus() != gmproto.ConversationStatus_ARCHIVED || f.writes != 1 {
-		t.Fatalf("r=%v err=%v writes=%d", r, e, f.writes)
+// A phone that took the move and has not shown it: its own update confirms it, and
+// without one the move is reported unconfirmed, never as an error or sent again.
+func TestLatePhone(t *testing.T) {
+	archived := &gmproto.Conversation{ConversationID: "c", Status: gmproto.ConversationStatus_ARCHIVED}
+	for _, tt := range []struct {
+		name              string
+		after             *gmproto.Conversation
+		update, confirmed bool
+	}{
+		{"update arrives", archived, true, true},
+		{"no update", archived, false, false},
+		{"wrong thread read back", &gmproto.Conversation{ConversationID: "other", Status: gmproto.ConversationStatus_ACTIVE}, false, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+			defer cancel()
+			moved := make(chan *gmproto.Conversation, 1)
+			if tt.update {
+				moved <- &gmproto.Conversation{ConversationID: "c", Status: gmproto.ConversationStatus_ACTIVE}
+			}
+			f := &fakeArchiveAPI{before: archived, after: tt.after, success: true}
+			_, confirmed, err := setArchived(ctx, f, "c", false, moved)
+			if err != nil || confirmed != tt.confirmed || f.writes != 1 {
+				t.Fatalf("confirmed=%v err=%v writes=%d", confirmed, err, f.writes)
+			}
+		})
 	}
 }
 
@@ -169,10 +178,9 @@ func TestUnarchive(t *testing.T) {
 		{"archived", fakeArchiveAPI{before: archived, after: active, success: true}, false, 1},
 		{"kept archived", fakeArchiveAPI{before: conv(gmproto.ConversationStatus_KEEP_ARCHIVED), after: active, success: true}, false, 1},
 		{"already in inbox", fakeArchiveAPI{before: active}, false, 0},
-		{"lying acknowledgment", fakeArchiveAPI{before: archived, after: archived, success: true}, true, 1},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := setArchived(context.Background(), &tt.api, "c", false)
+			got, _, err := setArchived(context.Background(), &tt.api, "c", false, nil)
 			if (err != nil) != tt.wantErr || tt.api.writes != tt.writes {
 				t.Fatalf("got %v, %v after %d writes", got, err, tt.api.writes)
 			}

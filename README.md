@@ -266,17 +266,17 @@ Resolve the exact conversation with `gmcli chats find`, then run:
 
 ```sh
 gmcli --read-only=false chats archive <conversation-id>
-gmcli --read-only=false chats unarchive <conversation-id>   # back to the inbox
+gmcli chats unarchive <conversation-id>   # back to the inbox
 gmcli --json chats show <conversation-id>
 ```
 
-Both read the phone's status back before reporting success and
+Both wait for the phone to show the thread moved and
 update the local `archived` field. A thread already there succeeds without
 another write. The running daemon does it, whatever its send mode: a move
 sends nothing to anyone, so no second, writable daemon is needed.
 With no daemon socket, it fails immediately.
-A failed readback or timeout is an error, even if Google acknowledged the write;
-the remote change may still have taken effect. No messages are deleted.
+A phone that took the move and has not shown it is reported as
+"moved, not confirmed yet" (`confirmed: false`), not as an error. No messages are deleted.
 
 The coverage cutover migrates the database to schema 4. Old rows are retained;
 their scan coverage starts as unknown. Run `gmcli sync` to establish current
@@ -313,9 +313,9 @@ history completeness. Starting at the oldest cached message cannot prove that
 newer cache gaps do not exist. `doctor` and daemon `status` distinguish recorded
 scans from connection activity. Daemon refresh now uses the same folder scanner.
 
-`chats archive ID` and `chats unarchive ID` wait up to five seconds for status propagation after the
-acknowledgment without resending the mutation. Its JSON contains `conversation`
-and `verification_scope: "individual_remote_readback"`. New activity can
+`chats archive ID` and `chats unarchive ID` read the thread once after the phone
+takes the move, then wait for its own update of the thread; nothing is resent.
+Their JSON is `{conversation, confirmed}`. New activity can
 subsequently move an archived thread back to the inbox.
 
 Protocol investigation and live evidence: [folder pagination](docs/research/folder-pagination.md).

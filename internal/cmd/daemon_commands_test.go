@@ -57,8 +57,8 @@ func TestPhoneCommandsUseDaemon(t *testing.T) {
 		{"react", []string{"send", "react", "--message", "fixture", "--emoji", "🦊"}, "send.react", map[string]any{"message_id": "fixture", "emoji": "🦊", "remove": false, "switch": false}, map[string]any{"reacted": true}},
 		{"remove", []string{"send", "react", "--message", "fixture", "--emoji", "🦊", "--remove"}, "send.react", map[string]any{"message_id": "fixture", "emoji": "🦊", "remove": true, "switch": false}, map[string]any{"reacted": true}},
 		{"switch", []string{"send", "react", "--message", "fixture", "--emoji", "🦊", "--switch"}, "send.react", map[string]any{"message_id": "fixture", "emoji": "🦊", "remove": false, "switch": true}, map[string]any{"reacted": true}},
-		{"archive", []string{"chats", "archive", "fixture"}, "chats.archive", map[string]any{"conversation_id": "fixture"}, map[string]any{"conversation_id": "fixture", "archived": true}},
-		{"unarchive", []string{"chats", "unarchive", "fixture"}, "chats.unarchive", map[string]any{"conversation_id": "fixture"}, map[string]any{"conversation_id": "fixture", "archived": false}},
+		{"archive", []string{"chats", "archive", "fixture"}, "chats.archive", map[string]any{"conversation_id": "fixture"}, map[string]any{"conversation": map[string]any{"conversation_id": "fixture", "archived": true}, "confirmed": true}},
+		{"unarchive", []string{"chats", "unarchive", "fixture"}, "chats.unarchive", map[string]any{"conversation_id": "fixture"}, map[string]any{"conversation": map[string]any{"conversation_id": "fixture", "archived": false}, "confirmed": true}},
 		{"backfill", []string{"history", "backfill", "--chat", "fixture", "--requests", "2", "--count", "3"}, "history.backfill", map[string]any{"conversation_id": "fixture", "requests": 2, "count": 3}, map[string]any{"conversation_id": "fixture", "source": "live"}},
 		{"lookup", []string{"history", "lookup", "--phone", "+15555550100", "--requests", "2", "--count", "3"}, "history.lookup", map[string]any{"phone": "+15555550100", "requests": 2, "count": 3}, map[string]any{"conversation_id": "fixture", "backfill": map[string]any{"conversation_id": "fixture", "source": "live"}}},
 	}
@@ -66,7 +66,11 @@ func TestPhoneCommandsUseDaemon(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
 			commandDaemon(t, dir, tc.method, tc.params, tc.result)
-			out := runCmd(t, dir, append([]string{"--json", "--read-only=false"}, tc.args...)...)
+			global := []string{"--json", "--read-only=false"}
+			if tc.name == "unarchive" {
+				global = []string{"--json"}
+			}
+			out := runCmd(t, dir, append(global, tc.args...)...)
 			if tc.name == "send" {
 				var a struct{ Status string }
 				if err := json.Unmarshal([]byte(out), &a); err != nil || a.Status != "pending" {

@@ -64,7 +64,7 @@ To send a text:
 - Start the daemon with its intended credentials or manage it as a service. gmtui, MCP live tools and CLI commands require that configured socket; they never spawn another daemon or open a second phone connection. Cached MCP tools still work directly against the local archive.
 - `./gmcli mcp` is the MCP stdio server for agent runtimes. Read tools hit SQLite directly; `send_text`/`backfill_history` go through the daemon. `send_text` returning `status: "pending"` means queued for human approval, NOT sent — report it that way.
 - To resolve a person to a conversation, prefer `./gmcli chats find "<name-or-number>"` (or the `find_chats` MCP tool) over manual contacts/chats cross-referencing.
-- Chat/message query JSON uses `{coverage,data}`; archive receipts use `{conversation,verification_scope}`. `chats unarchive ID` undoes `chats archive ID`.
+- Chat/message query JSON uses `{coverage,data}`; archive receipts use `{conversation,confirmed}`. `chats unarchive ID` undoes `chats archive ID`.
 - `./gmcli messages search` accepts natural-language queries: raw FTS5 first, then a quoted AND fallback, then OR. Rich results include sender/conversation names.
 - `./gmcli approvals list|approve|deny` reviews the queue from the CLI; `approve` performs the send and requires `--read-only=false`.
 

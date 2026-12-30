@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/johnlindquist/gmkit/internal/store"
 	gmsync "github.com/johnlindquist/gmkit/internal/sync"
 )
 
@@ -12,8 +13,15 @@ type archiveParams struct {
 	ConversationID string `json:"conversation_id"`
 }
 
+// MoveResult is what chats.archive and chats.unarchive return. Confirmed false: the phone took the move and has
+// not shown it yet.
+type MoveResult struct {
+	Conversation store.Conversation `json:"conversation"`
+	Confirmed    bool               `json:"confirmed"`
+}
+
 // handleSetArchived archives or unarchives a thread whatever the send mode: it sends nothing to anyone, so the one
-// standing daemon serves it, and the caller's --read-only=false is what says the change is meant.
+// standing daemon serves it.
 func (s *Server) handleSetArchived(ctx context.Context, params json.RawMessage, archived bool) (any, *Error) {
 	p, err := decode[archiveParams](params)
 	if err != nil {
@@ -27,20 +35,25 @@ func (s *Server) handleSetArchived(ctx context.Context, params json.RawMessage, 
 	}
 	s.liveMu.Lock()
 	defer s.liveMu.Unlock()
-	ctx, cancel := context.WithTimeout(ctx, s.deps.LiveTimeout)
+	phoneCtx, cancel := context.WithTimeout(ctx, s.deps.LiveTimeout)
 	defer cancel()
-	conv, archiveErr := s.deps.Client.SetArchived(ctx, p.ConversationID, archived)
-	if archiveErr != nil {
-		return nil, &Error{Code: CodeUnavailable, Message: archiveErr.Error()}
+	conv, confirmed, moveErr := s.deps.Client.SetArchived(phoneCtx, p.ConversationID, archived)
+	if moveErr != nil {
+		return nil, &Error{Code: CodeUnavailable, Message: moveErr.Error()}
 	}
-	row, _ := gmsync.ConversationRow(conv, "gm")
-	if saveErr := s.deps.Store.UpsertConversation(ctx, row); saveErr != nil {
-		return nil, internalErr(fmt.Errorf("moved on phone but local save failed: %w", saveErr))
+	if confirmed {
+		row, _ := gmsync.ConversationRow(conv, "gm")
+		if saveErr := s.deps.Store.UpsertConversation(ctx, row); saveErr != nil {
+			return nil, internalErr(fmt.Errorf("moved on phone but local save failed: %w", saveErr))
+		}
 	}
+	// Unconfirmed, the stored row stays as it was until the phone's update reaches it.
 	row, saveErr := s.deps.Store.GetConversation(ctx, p.ConversationID)
 	if saveErr != nil {
 		return nil, internalErr(saveErr)
 	}
-	s.Broadcast(EventConversationUpdated, map[string]any{"conversation": row})
-	return row, nil
+	if confirmed {
+		s.Broadcast(EventConversationUpdated, map[string]any{"conversation": row})
+	}
+	return MoveResult{Conversation: row, Confirmed: confirmed}, nil
 }
