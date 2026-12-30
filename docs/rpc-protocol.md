@@ -181,4 +181,4 @@ Message coverage contains `scope,complete,stop_reason,requested_per_thread,
 threads_fetched,records_imported`. Recent samples always have `complete:false`.
 History backfill separately reports `source,stop_reason,traversal_complete,
 history_complete`; traversing an older prefix cannot prove the entire cache has
-no gaps. A move waits for the phone's own update of the thread.
+no gaps. A move waits for the phone's own update of the thread, and holds up no other phone request while it does.

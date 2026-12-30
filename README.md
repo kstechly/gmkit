@@ -313,8 +313,8 @@ history completeness. Starting at the oldest cached message cannot prove that
 newer cache gaps do not exist. `doctor` and daemon `status` distinguish recorded
 scans from connection activity. Daemon refresh now uses the same folder scanner.
 
-`chats archive ID` and `chats unarchive ID` read the thread once after the phone
-takes the move, then wait for its own update of the thread; nothing is resent.
+`chats archive ID` and `chats unarchive ID` wait for the phone's own update of the
+thread after it takes the move; nothing is resent, and other phone requests go ahead meanwhile.
 Their JSON is `{conversation, confirmed}`. New activity can
 subsequently move an archived thread back to the inbox.
 
