@@ -58,6 +58,7 @@ func TestPhoneCommandsUseDaemon(t *testing.T) {
 		{"remove", []string{"send", "react", "--message", "fixture", "--emoji", "🦊", "--remove"}, "send.react", map[string]any{"message_id": "fixture", "emoji": "🦊", "remove": true, "switch": false}, map[string]any{"reacted": true}},
 		{"switch", []string{"send", "react", "--message", "fixture", "--emoji", "🦊", "--switch"}, "send.react", map[string]any{"message_id": "fixture", "emoji": "🦊", "remove": false, "switch": true}, map[string]any{"reacted": true}},
 		{"archive", []string{"chats", "archive", "fixture"}, "chats.archive", map[string]any{"conversation_id": "fixture"}, map[string]any{"conversation_id": "fixture", "archived": true}},
+		{"unarchive", []string{"chats", "unarchive", "fixture"}, "chats.unarchive", map[string]any{"conversation_id": "fixture"}, map[string]any{"conversation_id": "fixture", "archived": false}},
 		{"backfill", []string{"history", "backfill", "--chat", "fixture", "--requests", "2", "--count", "3"}, "history.backfill", map[string]any{"conversation_id": "fixture", "requests": 2, "count": 3}, map[string]any{"conversation_id": "fixture", "source": "live"}},
 		{"lookup", []string{"history", "lookup", "--phone", "+15555550100", "--requests", "2", "--count", "3"}, "history.lookup", map[string]any{"phone": "+15555550100", "requests": 2, "count": 3}, map[string]any{"conversation_id": "fixture", "backfill": map[string]any{"conversation_id": "fixture", "source": "live"}}},
 	}

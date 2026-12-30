@@ -57,7 +57,7 @@ func TestArchiveRequiresRemoteConfirmation(t *testing.T) {
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := archiveConversation(context.Background(), &tt.api, "c")
+			got, err := setArchived(context.Background(), &tt.api, "c", true)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("got %v, %v", got, err)
 			}
@@ -74,7 +74,7 @@ func TestArchiveCanceledBeforeWrite(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	api := &fakeArchiveAPI{}
-	if _, err := archiveConversation(ctx, api, "c"); !errors.Is(err, context.Canceled) {
+	if _, err := setArchived(ctx, api, "c", true); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 	if api.reads != 0 || api.writes != 0 {
@@ -112,7 +112,7 @@ func TestArchiveTimeoutCannotStartLateWrite(t *testing.T) {
 	api := &stalledArchiveAPI{entered: make(chan struct{}), release: make(chan struct{})}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { _, err := archiveConversation(ctx, api, "c"); done <- err }()
+	go func() { _, err := setArchived(ctx, api, "c", true); done <- err }()
 	<-api.entered
 	cancel()
 	select {
@@ -149,25 +149,36 @@ func (f *delayedArchiveAPI) GetConversation(_ context.Context, id string) (*gmpr
 }
 func TestArchiveWaitsForPropagationWithoutResending(t *testing.T) {
 	f := &delayedArchiveAPI{fakeArchiveAPI: fakeArchiveAPI{success: true}}
-	r, e := archiveConversation(context.Background(), f, "c")
+	r, e := setArchived(context.Background(), f, "c", true)
 	if e != nil || r.GetStatus() != gmproto.ConversationStatus_ARCHIVED || f.writes != 1 {
 		t.Fatalf("r=%v err=%v writes=%d", r, e, f.writes)
 	}
 }
 
-func TestFolderAndIndividualArchiveMustAgree(t *testing.T) {
-	for _, tc := range []struct {
-		status       gmproto.ConversationStatus
-		in, ar, want bool
+func TestUnarchive(t *testing.T) {
+	conv := func(status gmproto.ConversationStatus) *gmproto.Conversation {
+		return &gmproto.Conversation{ConversationID: "c", Status: status}
+	}
+	active, archived := conv(gmproto.ConversationStatus_ACTIVE), conv(gmproto.ConversationStatus_ARCHIVED)
+	for _, tt := range []struct {
+		name    string
+		api     fakeArchiveAPI
+		wantErr bool
+		writes  int
 	}{
-		{gmproto.ConversationStatus_ARCHIVED, false, true, true},
-		{gmproto.ConversationStatus_ACTIVE, false, true, false},
-		{gmproto.ConversationStatus_ARCHIVED, true, true, false},
-		{gmproto.ConversationStatus_ARCHIVED, false, false, false},
+		{"archived", fakeArchiveAPI{before: archived, after: active, success: true}, false, 1},
+		{"kept archived", fakeArchiveAPI{before: conv(gmproto.ConversationStatus_KEEP_ARCHIVED), after: active, success: true}, false, 1},
+		{"already in inbox", fakeArchiveAPI{before: active}, false, 0},
+		{"lying acknowledgment", fakeArchiveAPI{before: archived, after: archived, success: true}, true, 1},
 	} {
-		r := checkArchive("c", tc.status, tc.in, tc.ar)
-		if r.Verified != tc.want {
-			t.Fatalf("%+v", r)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := setArchived(context.Background(), &tt.api, "c", false)
+			if (err != nil) != tt.wantErr || tt.api.writes != tt.writes {
+				t.Fatalf("got %v, %v after %d writes", got, err, tt.api.writes)
+			}
+			if tt.api.request != nil && (tt.api.request.GetConversationID() != "c" || tt.api.request.GetAction() != 3 || tt.api.request.Data != nil) {
+				t.Fatalf("wrong wire request: %v", tt.api.request)
+			}
+		})
 	}
 }

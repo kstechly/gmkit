@@ -292,21 +292,3 @@ pub struct LiveChatRead {
     pub conversation: Conversation,
     pub messages: Vec<Message>,
 }
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct ArchiveCheck {
-    pub conversation_id: String,
-    pub individual_status: String,
-    pub in_inbox: bool,
-    pub in_archive: bool,
-    pub verified: bool,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct ArchiveVerification {
-    pub source: String,
-    pub checked_at: String,
-    pub folder_scans: Vec<FolderScan>,
-    pub checks: Vec<ArchiveCheck>,
-    pub verified: bool,
-}

@@ -12,9 +12,9 @@ type archiveParams struct {
 	ConversationID string `json:"conversation_id"`
 }
 
-// handleChatsArchive archives a thread whatever the send mode: it sends nothing to anyone, so the one
+// handleSetArchived archives or unarchives a thread whatever the send mode: it sends nothing to anyone, so the one
 // standing daemon serves it, and the caller's --read-only=false is what says the change is meant.
-func (s *Server) handleChatsArchive(ctx context.Context, params json.RawMessage) (any, *Error) {
+func (s *Server) handleSetArchived(ctx context.Context, params json.RawMessage, archived bool) (any, *Error) {
 	p, err := decode[archiveParams](params)
 	if err != nil {
 		return nil, err
@@ -29,13 +29,13 @@ func (s *Server) handleChatsArchive(ctx context.Context, params json.RawMessage)
 	defer s.liveMu.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, s.deps.LiveTimeout)
 	defer cancel()
-	conv, archiveErr := s.deps.Client.ArchiveConversation(ctx, p.ConversationID)
+	conv, archiveErr := s.deps.Client.SetArchived(ctx, p.ConversationID, archived)
 	if archiveErr != nil {
 		return nil, &Error{Code: CodeUnavailable, Message: archiveErr.Error()}
 	}
 	row, _ := gmsync.ConversationRow(conv, "gm")
 	if saveErr := s.deps.Store.UpsertConversation(ctx, row); saveErr != nil {
-		return nil, internalErr(fmt.Errorf("archived on phone but local save failed: %w", saveErr))
+		return nil, internalErr(fmt.Errorf("moved on phone but local save failed: %w", saveErr))
 	}
 	row, saveErr := s.deps.Store.GetConversation(ctx, p.ConversationID)
 	if saveErr != nil {

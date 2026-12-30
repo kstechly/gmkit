@@ -26,8 +26,6 @@ func (s *Server) dispatch(ctx context.Context, c *serverConn, method string, par
 	case "subscribe":
 		c.subscribed.Store(true)
 		return map[string]any{"subscribed": true}, nil
-	case "chats.verifyArchive":
-		return s.handleVerifyArchive(ctx, params)
 	case "chats.scan":
 		return s.handleChatsScan(ctx, params)
 	case "chats.read":
@@ -37,7 +35,9 @@ func (s *Server) dispatch(ctx context.Context, c *serverConn, method string, par
 	case "chats.find":
 		return s.handleChatsFind(ctx, params)
 	case "chats.archive":
-		return s.handleChatsArchive(ctx, params)
+		return s.handleSetArchived(ctx, params, true)
+	case "chats.unarchive":
+		return s.handleSetArchived(ctx, params, false)
 	case "chats.show":
 		return s.handleChatsShow(ctx, params)
 	case "messages.list":

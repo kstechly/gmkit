@@ -29,7 +29,7 @@ func TestArchiveRPCRejectsUnavailable(t *testing.T) {
 
 func TestLiveReadsRejectOfflineDaemon(t *testing.T) {
 	c, _, _ := startTestServer(t, SendOff)
-	for _, method := range []string{"chats.scan", "chats.read", "chats.verifyArchive"} {
+	for _, method := range []string{"chats.scan", "chats.read"} {
 		e := c.Call(callCtx(t), method, map[string]any{}, nil)
 		var re *Error
 		if !errors.As(e, &re) || re.Code != CodeUnavailable {

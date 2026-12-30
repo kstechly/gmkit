@@ -53,25 +53,6 @@ func (s *Server) handleChatsRead(ctx context.Context, params json.RawMessage) (a
 	return r, nil
 }
 
-func (s *Server) handleVerifyArchive(ctx context.Context, params json.RawMessage) (any, *Error) {
-	p, e := decode[struct {
-		IDs []string `json:"conversation_ids"`
-	}](params)
-	if e != nil {
-		return nil, e
-	}
-	if e := s.phoneRefusal(); e != nil {
-		return nil, e
-	}
-	s.liveMu.Lock()
-	defer s.liveMu.Unlock()
-	r, err := s.deps.Client.VerifyArchives(ctx, p.IDs)
-	if err != nil {
-		return nil, &Error{Code: CodeUnavailable, Message: err.Error(), Data: r}
-	}
-	return r, nil
-}
-
 // Scan serializes startup, explicit reads, and background refresh on one phone connection.
 // It has no time limit of its own: libgm ends each request the phone leaves unanswered.
 func (s *Server) Scan(ctx context.Context, o gmsync.ScanOptions) (gmsync.ScanResult, error) {

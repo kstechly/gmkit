@@ -28,7 +28,7 @@ func chatsCmd() *cobra.Command {
 	c.AddCommand(chatsFindCmd())
 	c.AddCommand(chatsShowCmd())
 	c.AddCommand(chatsArchiveCmd())
-	c.AddCommand(chatsVerifyCmd())
+	c.AddCommand(chatsUnarchiveCmd())
 	return c
 }
 

@@ -8,37 +8,48 @@ import (
 	"go.mau.fi/mautrix-gmessages/pkg/libgm/gmproto"
 )
 
-// actionArchive is field 2 = 4 in Google's web client's archiveConversation
-// request (observed 2026-09-10); the conversation ID is field 3. libgm v0.6.4
-// omits this action from its enum. Setting UpdateConversationData.Status
-// instead is acknowledged as successful but does not archive the thread.
-const actionArchive gmproto.ConversationActionStatus = 4
+// Google's web client archives and unarchives with field 2 = 4 or 3 of its
+// UpdateConversation request (observed 2026-09-10); the conversation ID is field
+// 3. libgm's enum has neither. Setting UpdateConversationData.Status instead is
+// acknowledged as successful but does not move the thread.
+const (
+	actionUnarchive gmproto.ConversationActionStatus = 3
+	actionArchive   gmproto.ConversationActionStatus = 4
+)
 
 type archiveAPI interface {
 	GetConversation(context.Context, string) (*gmproto.Conversation, error)
 	UpdateConversation(context.Context, *gmproto.UpdateConversationRequest) (*gmproto.UpdateConversationResponse, error)
 }
 
-// ArchiveConversation archives a phone conversation and verifies its status
-// by reading it back. A successful write acknowledgment alone is insufficient.
-func (c *Client) ArchiveConversation(ctx context.Context, id string) (*gmproto.Conversation, error) {
+// SetArchived moves a phone conversation into the archive or back to the inbox
+// and reads its status back. A successful write acknowledgment alone is insufficient.
+func (c *Client) SetArchived(ctx context.Context, id string, archived bool) (*gmproto.Conversation, error) {
 	if err := c.WaitForReady(ctx); err != nil {
 		return nil, err
 	}
-	return archiveConversation(ctx, c.libgm, id)
+	return setArchived(ctx, c.libgm, id, archived)
 }
 
-func archiveConversation(ctx context.Context, api archiveAPI, id string) (*gmproto.Conversation, error) {
+// inFolder reports whether status is the one a move to the archive (or the inbox) ends in.
+func inFolder(status gmproto.ConversationStatus, archived bool) bool {
+	if archived {
+		return status == gmproto.ConversationStatus_ARCHIVED || status == gmproto.ConversationStatus_KEEP_ARCHIVED
+	}
+	return status == gmproto.ConversationStatus_ACTIVE
+}
+
+func setArchived(ctx context.Context, api archiveAPI, id string, archived bool) (*gmproto.Conversation, error) {
+	verb, action := "unarchive", actionUnarchive
+	if archived {
+		verb, action = "archive", actionArchive
+	}
 	if id == "" {
 		return nil, fmt.Errorf("conversation id is required")
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	return archiveAndReadBack(ctx, api, id)
-}
-
-func archiveAndReadBack(ctx context.Context, api archiveAPI, id string) (*gmproto.Conversation, error) {
 	conv, err := api.GetConversation(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("read conversation: %w", err)
@@ -46,22 +57,21 @@ func archiveAndReadBack(ctx context.Context, api archiveAPI, id string) (*gmprot
 	if conv.GetConversationID() != id {
 		return nil, fmt.Errorf("conversation %s not found in phone response", id)
 	}
-	switch conv.GetStatus() {
-	case gmproto.ConversationStatus_ARCHIVED, gmproto.ConversationStatus_KEEP_ARCHIVED:
+	if inFolder(conv.GetStatus(), archived) {
 		return conv, nil
-	case gmproto.ConversationStatus_ACTIVE:
-	default:
+	}
+	if archived && conv.GetStatus() != gmproto.ConversationStatus_ACTIVE {
 		return nil, fmt.Errorf("cannot archive conversation %s with status %s", id, conv.GetStatus())
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	resp, err := api.UpdateConversation(ctx, &gmproto.UpdateConversationRequest{ConversationID: id, Action: actionArchive})
+	resp, err := api.UpdateConversation(ctx, &gmproto.UpdateConversationRequest{ConversationID: id, Action: action})
 	if err != nil {
-		return nil, fmt.Errorf("archive request: %w", err)
+		return nil, fmt.Errorf("%s request: %w", verb, err)
 	}
 	if !resp.GetSuccess() {
-		return nil, fmt.Errorf("phone rejected archive of %s", id)
+		return nil, fmt.Errorf("phone rejected %s of %s", verb, id)
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -73,17 +83,17 @@ func archiveAndReadBack(ctx context.Context, api archiveAPI, id string) (*gmprot
 	for {
 		conv, err = api.GetConversation(ctx, id)
 		if err != nil {
-			return nil, fmt.Errorf("archive acknowledged but readback failed: %w", err)
+			return nil, fmt.Errorf("%s acknowledged but readback failed: %w", verb, err)
 		}
 		if conv.GetConversationID() != id {
-			return nil, fmt.Errorf("archive acknowledged but readback returned wrong id %q", conv.GetConversationID())
+			return nil, fmt.Errorf("%s acknowledged but readback returned wrong id %q", verb, conv.GetConversationID())
 		}
-		if conv.GetStatus() == gmproto.ConversationStatus_ARCHIVED || conv.GetStatus() == gmproto.ConversationStatus_KEEP_ARCHIVED {
+		if inFolder(conv.GetStatus(), archived) {
 			return conv, nil
 		}
 		select {
 		case <-verifyCtx.Done():
-			return nil, fmt.Errorf("archive acknowledged but not verified for %s: status=%s: %w", id, conv.GetStatus(), verifyCtx.Err())
+			return nil, fmt.Errorf("%s acknowledged but not verified for %s: status=%s: %w", verb, id, conv.GetStatus(), verifyCtx.Err())
 		case <-time.After(250 * time.Millisecond):
 		}
 	}

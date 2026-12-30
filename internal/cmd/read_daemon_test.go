@@ -20,7 +20,6 @@ func TestLiveReadsRequireDaemon(t *testing.T) {
 				_, err := scanPhone(gmsync.ScanOptions{Folder: "all", PageSize: 25})
 				return err
 			},
-			"verification": func() error { _, err := verifyArchives([]string{"369"}); return err },
 		} {
 			t.Run(name+" "+state, func(t *testing.T) {
 				flags = globalFlags{storeDir: t.TempDir(), readOnly: true}

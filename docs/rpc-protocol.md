@@ -78,16 +78,15 @@ need `--read-only=false`):
 | `approvals.approve` | `{approval_id}` — **performs the send**   | resolved approval |
 | `approvals.deny`    | `{approval_id, reason?}`                  | resolved approval |
 
-### Archive conversations
+### Archive and unarchive conversations
 
-`chats.archive` takes `{conversation_id}` and returns the updated conversation
-row, including `archived: true`, only after a fresh phone readback confirms it.
-It respects daemon read-only mode (code 1001), runs immediately in writable
-modes, and does not use the outgoing-text approval queue. Missing IDs return
--32602; unavailable pairing or failed verification returns 1004. Already-archived
-threads succeed without mutation. Success also emits `conversation.updated`
+`chats.archive` and `chats.unarchive` take `{conversation_id}` and return the updated
+conversation row (`archived: true` or `false`), only after a fresh phone readback confirms it.
+They run immediately in every send mode and do not use the outgoing-text approval queue. Missing IDs return
+-32602; unavailable pairing or failed verification returns 1004. A thread already
+there succeeds without mutation. Success also emits `conversation.updated`
 with the existing `{conversation: ...}` event shape. Timeout errors leave the
-remote outcome unconfirmed; they never imply the archive did not happen.
+remote outcome unconfirmed; they never imply the move did not happen.
 
 ### Search semantics
 
@@ -109,7 +108,7 @@ are enriched with `sender_name` (alias > contact name > number) and
 The daemon's send mode is fixed at startup:
 
 - **off** (default; daemon started without `--read-only=false`): `send.text`,
-  `send.react` and `approvals.approve` return code 1001. `chats.archive` works.
+  `send.react` and `approvals.approve` return code 1001. `chats.archive` and `chats.unarchive` work.
 - **approve** (`--read-only=false serve`): `send.text` inserts a `pending`
   approval row and returns it — *nothing is sent*. A human resolves it via
   `approvals.approve` (gmtui `y`, or `gmcli approvals approve`). Approving
@@ -170,10 +169,6 @@ provenance. MCP read results include `coverage` alongside their existing data.
   1004 includes the partial result in `error.data`.
 - `chats.read {conversation_id,limit}` returns `{coverage,conversation,messages}`.
   The messages are the requested thread’s fresh response records, not cache filler.
-- `chats.verifyArchive {conversation_ids:[...]}` returns
-  `{source:"live",checked_at,folder_scans,checks,verified}`. Each check contains
-  `{conversation_id,individual_status,in_inbox,in_archive,verified}`. Code 1004
-  carries the report in `error.data` when verification cannot establish agreement.
 
 `coverage` contains `source`, `folder`, `folder_scans`, `message_history`,
 `truncated`, and optionally `contacts_imported`. A folder scan contains
@@ -185,5 +180,4 @@ Message coverage contains `scope,complete,stop_reason,requested_per_thread,
 threads_fetched,records_imported`. Recent samples always have `complete:false`.
 History backfill separately reports `source,stop_reason,traversal_complete,
 history_complete`; traversing an older prefix cannot prove the entire cache has
-no gaps. Archive readback waits for status propagation for up to five seconds;
-folder agreement is provided by the separate read-only verifier.
+no gaps. Archive readback waits for status propagation for up to five seconds.

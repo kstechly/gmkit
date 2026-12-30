@@ -7,54 +7,44 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/johnlindquist/gmkit/internal/gm"
 	"github.com/johnlindquist/gmkit/internal/output"
 	"github.com/johnlindquist/gmkit/internal/store"
 )
 
 func chatsArchiveCmd() *cobra.Command {
-	var verifyFolders bool
-	c := &cobra.Command{
-		Use:   "archive <conversation-id>",
-		Short: "Archive a phone conversation and verify its status (requires --read-only=false)",
+	return moveCmd("archive", "Archived", "Archive a phone conversation and read its status back (requires --read-only=false)")
+}
+
+func chatsUnarchiveCmd() *cobra.Command {
+	return moveCmd("unarchive", "Unarchived", "Move an archived phone conversation back to the inbox and read its status back (requires --read-only=false)")
+}
+
+func moveCmd(verb, done, short string) *cobra.Command {
+	return &cobra.Command{
+		Use:   verb + " <conversation-id>",
+		Short: short,
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := requireWritable(); err != nil {
 				return err
 			}
 			if chatSource != "live" {
-				return fmt.Errorf("archive operates on the phone; --source must be live")
+				return fmt.Errorf("%s operates on the phone; --source must be live", verb)
 			}
 			var row store.Conversation
 			ctx, cancel := context.WithTimeout(cmd.Context(), daemonCallTimeout)
 			defer cancel()
-			if err := callDaemon(ctx, "chats.archive", map[string]string{"conversation_id": args[0]}, &row); err != nil {
-				return fmt.Errorf("archive via daemon: %w", err)
-			}
-			var verification *gm.ArchiveVerification
-			var checkErr error
-			if verifyFolders {
-				r, e := verifyArchives([]string{row.ID})
-				verification = &r
-				checkErr = e
+			if err := callDaemon(ctx, "chats."+verb, map[string]string{"conversation_id": args[0]}, &row); err != nil {
+				return fmt.Errorf("%s via daemon: %w", verb, err)
 			}
 			if flags.jsonOut {
-				if e := output.JSON(os.Stdout, struct {
-					Conversation store.Conversation      `json:"conversation"`
-					Scope        string                  `json:"verification_scope"`
-					Folders      *gm.ArchiveVerification `json:"folder_verification,omitempty"`
-				}{row, "individual_remote_readback", verification}); e != nil {
-					return e
-				}
-				return checkErr
+				return output.JSON(os.Stdout, struct {
+					Conversation store.Conversation `json:"conversation"`
+					Scope        string             `json:"verification_scope"`
+				}{row, "individual_remote_readback"})
 			}
-			if checkErr != nil {
-				return checkErr
-			}
-			fmt.Fprintf(os.Stdout, "Archived %s (conversation_id %s; individual remote readback; use verify-archive for folder agreement).\n", row.DisplayName(), row.ID)
+			fmt.Fprintf(os.Stdout, "%s %s (conversation_id %s; read back from the phone).\n", done, row.DisplayName(), row.ID)
 			return nil
 		},
 	}
-	c.Flags().BoolVar(&verifyFolders, "verify-folders", false, "also compare status against complete inbox and archive scans")
-	return c
 }

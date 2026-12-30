@@ -260,18 +260,19 @@ GNU Affero General Public License, version 3 or later. See `LICENSE` for the
 full text and `NOTICE` for the third-party notices required by upstream
 licenses.
 
-## Archive threads (this fork)
+## Archive and unarchive threads (this fork)
 
 Resolve the exact conversation with `gmcli chats find`, then run:
 
 ```sh
 gmcli --read-only=false chats archive <conversation-id>
+gmcli --read-only=false chats unarchive <conversation-id>   # back to the inbox
 gmcli --json chats show <conversation-id>
 ```
 
-The archive command verifies the phone's status before reporting success and
-updates the local `archived` field. Already-archived threads succeed without
-another write. The running daemon does it, whatever its send mode: archiving
+Both read the phone's status back before reporting success and
+update the local `archived` field. A thread already there succeeds without
+another write. The running daemon does it, whatever its send mode: a move
 sends nothing to anyone, so no second, writable daemon is needed.
 With no daemon socket, it fails immediately.
 A failed readback or timeout is an error, even if Google acknowledged the write;
@@ -285,7 +286,7 @@ No re-pairing is needed.
 ## Live reads, cached reads, and coverage
 
 `chats list`, `chats find`, and `chats show` default to `--source live` and require
-the configured daemon, as does `chats verify-archive`. Start `gmcli serve` before
+the configured daemon. Start `gmcli serve` before
 live reads. If its socket is unavailable, the read fails immediately: it never
 opens a second paired connection with stale credentials. `--source cached` makes an offline read
 explicit. `chats list` defaults to `--folder inbox`; choose `archive` or `all`.
@@ -312,20 +313,10 @@ history completeness. Starting at the oldest cached message cannot prove that
 newer cache gaps do not exist. `doctor` and daemon `status` distinguish recorded
 scans from connection activity. Daemon refresh now uses the same folder scanner.
 
-`chats archive ID` waits up to five seconds for status propagation after the
+`chats archive ID` and `chats unarchive ID` wait up to five seconds for status propagation after the
 acknowledgment without resending the mutation. Its JSON contains `conversation`
-and `verification_scope: "individual_remote_readback"`. For one thread, add
-`--verify-folders`; after a batch, use the read-only command:
-
-```sh
-gmcli --json chats verify-archive ID1 ID2 ID3
-```
-
-It scans inbox and archive completely and reads each target individually.
-Disagreement returns nonzero with per-target `individual_status`, `in_inbox`,
-`in_archive`, and `verified` fields. Neither incomplete scans nor failed reads
-can produce verified success. This verifies state at read time; new activity can
-subsequently move a thread back to the inbox.
+and `verification_scope: "individual_remote_readback"`. New activity can
+subsequently move an archived thread back to the inbox.
 
 Protocol investigation and live evidence: [folder pagination](docs/research/folder-pagination.md).
 

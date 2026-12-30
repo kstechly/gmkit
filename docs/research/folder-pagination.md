@@ -27,7 +27,7 @@ The cached Google Messages web bundle uses action 1 for conversation lists,
 request field 2 for count, field 4 for folder, and field 5 for its continuation.
 The response also exposes continuation in field 5. The bundle’s usual page size
 is 25. Archive uses action 15 with conversation action 4 and top-level thread ID;
-unarchive uses conversation action 3. No unarchive command is added by this work.
+unarchive uses conversation action 3.
 
 The dependency is pinned to
 [MaxGhenis/gmessages 0e43542](https://github.com/MaxGhenis/gmessages/commit/0e43542dfa0e0b97e410f185a5842e8740106099),
